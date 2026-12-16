@@ -7,6 +7,20 @@ cat > "$input"
 cp "$input" "$FAKE_LOG.stdin"
 if [ -n "${FAKE_STAGES:-}" ]; then
     "$(dirname "$0")/stage-reply" "$input"
+elif [ -n "${FAKE_CLAUDE_JSON:-}" ]; then
+    jq -n --rawfile result "${FAKE_CLAUDE_OUT:-$FAKE_CODEX_OUT}" --argjson is_error "${FAKE_CLAUDE_JSON_ERROR:-false}" --argjson no_usage "${FAKE_CLAUDE_NO_USAGE:-false}" '{
+        type: "result",
+        subtype: (if $is_error then "error" else "success" end),
+        is_error: $is_error,
+        result: $result,
+        num_turns: 4,
+        duration_ms: 1500
+    } + (if $no_usage then {} else {usage: {
+        input_tokens: 1234,
+        cache_creation_input_tokens: 56,
+        cache_read_input_tokens: 78,
+        output_tokens: 90
+    }} end)'
 else
     cat "${FAKE_CLAUDE_OUT:-$FAKE_CODEX_OUT}"
 fi

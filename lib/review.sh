@@ -51,15 +51,41 @@ review_tests_start() {
     esac
 }
 
+# Generated files that only bury real changes in the diff. They still appear
+# in the diff stat so the reviewer knows they changed.
+DIFF_EXCLUDES=(
+    ':(exclude,glob)**/package-lock.json'
+    ':(exclude,glob)**/yarn.lock'
+    ':(exclude,glob)**/pnpm-lock.yaml'
+    ':(exclude,glob)**/bun.lockb'
+    ':(exclude,glob)**/Cargo.lock'
+    ':(exclude,glob)**/Gemfile.lock'
+    ':(exclude,glob)**/composer.lock'
+    ':(exclude,glob)**/poetry.lock'
+    ':(exclude,glob)**/go.sum'
+    ':(exclude,glob)**/*.min.js'
+    ':(exclude,glob)**/*.min.css'
+)
+
+diff_content() {
+    git -C "$REVIEW_WT" diff --no-ext-diff --no-textconv "$1" "$2" -- . "${DIFF_EXCLUDES[@]}" > "$3"
+}
+
+diff_stat() {
+    git -C "$REVIEW_WT" diff --stat --no-ext-diff --no-textconv "$1" "$2" > "$3"
+}
+
 review_inputs() {
     local base merge_base body
     base="$(printf '%s' "$PR_JSON" | jq -r .baseRefName)"
     merge_base="$(git -C "$REVIEW_WT" merge-base "origin/$base" "$HEAD_SHA")"
-    git -C "$REVIEW_WT" diff --no-ext-diff --no-textconv "$merge_base" "$HEAD_SHA" > "$FULL_DIFF_FILE"
     if [ "$MODE" = update ]; then
-        git -C "$REVIEW_WT" diff --no-ext-diff --no-textconv "$LAST_SHA" "$HEAD_SHA" > "$DIFF_FILE"
+        diff_content "$LAST_SHA" "$HEAD_SHA" "$DIFF_FILE"
+        diff_stat "$LAST_SHA" "$HEAD_SHA" "$DIFF_STAT_FILE"
+        diff_stat "$merge_base" "$HEAD_SHA" "$FULL_STAT_FILE"
     else
-        cp "$FULL_DIFF_FILE" "$DIFF_FILE"
+        diff_content "$merge_base" "$HEAD_SHA" "$DIFF_FILE"
+        diff_stat "$merge_base" "$HEAD_SHA" "$DIFF_STAT_FILE"
     fi
     base_file "$REPO" "$base" REVIEW.md > "$REPO_REVIEW_MD_FILE"
     prev_review "$REPO" "$PR" > "$PREV_REVIEW_FILE"
@@ -139,7 +165,7 @@ review_main() {
     review_mode "$requested"
     DEPTH="$(repo_depth "$REPO")"
     if [ "$MODE" = noop ]; then review_noop; return; fi
-    DIFF_FILE="$REVIEW_TMP/diff" FULL_DIFF_FILE="$REVIEW_TMP/full-diff"
+    DIFF_FILE="$REVIEW_TMP/diff" DIFF_STAT_FILE="$REVIEW_TMP/diff-stat" FULL_STAT_FILE="$REVIEW_TMP/full-stat"
     TEST_RESULT_FILE="$REVIEW_TMP/tests" PREV_REVIEW_FILE="$REVIEW_TMP/previous"
     REPO_REVIEW_MD_FILE="$REVIEW_TMP/base-rules"
     PHASE='could not prepare review context'

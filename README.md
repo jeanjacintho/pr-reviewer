@@ -84,6 +84,8 @@ Global settings (`config.sh`, ignored by Git):
 | `REVIEW_TIMEOUT_SECS` | Codex review limit; default 1200 seconds |
 | `TEST_TIMEOUT_SECS` | Configured test command limit; default 900 seconds |
 | `CODEX_MODEL` | Default model for repositories that set none; empty uses Codex's configured default |
+| `PROMPT_BLOCK_MAX_BYTES` | Byte cap for each prompt data block (PR, tests, previous review, rules, stats); default 16000 |
+| `PROMPT_DIFF_MAX_BYTES` | Byte cap for the diff in the prompt; default 64000 |
 
 Per-repository settings (`repos.json`, ignored by Git, read on every poll cycle):
 
@@ -119,7 +121,8 @@ learned. GitHub has no ✅ reaction, so the design's success check maps to HOORA
 (🎉). Successful reviews include the reviewed SHA and a hidden marker.
 
 State is under `state/`: `started-at`, `seen.json`, `reviewed.json`, `poll.log`
-(rotated at 1 MiB), and launchd stdout/stderr in `launchd.log`. Repository caches
+(rotated at 1 MiB), `usage.jsonl` (one line per Claude Code call with token
+usage and turn count), and launchd stdout/stderr in `launchd.log`. Repository caches
 and disposable worktrees live under `work/`. A directory lock serializes polling;
 a stale lock is reclaimed when its owner is no longer alive. Do not delete state
 to retry a failed command; submit a new command instead.

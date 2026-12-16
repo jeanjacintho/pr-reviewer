@@ -28,6 +28,6 @@ Rules:
 - Choose the class closest to what is wrong, whatever your angle is.
 - Stay inside your angle. Other stages cover the other angles.
 - In update mode the cause of a new hypothesis must be in the incremental diff;
-  the full diff is only context.
+  the diff stat and worktree are only context.
 - Do not repeat a point the previous review raised and the author has answered,
   unless the code is still wrong.

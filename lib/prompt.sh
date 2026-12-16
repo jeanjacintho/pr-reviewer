@@ -4,16 +4,35 @@ data_block() {
     printf '\n</data>\n'
 }
 
+BOUNDED_PL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bounded.pl"
+
+# Truncates text to a byte budget, keeping the head (diff, rules, review) or
+# the first status line plus the tail (long test log).
+bounded_context() {
+    perl "$BOUNDED_PL" "$1" "$2" "${3:-head}"
+}
+
+bounded_head() {
+    bounded_context "$1" "$2" head
+}
+
+bounded_tail() {
+    bounded_context "$1" "$2" tail
+}
+
 context_head() {
     printf '\nMode: %s' "$1"
     if [ "$1" = update ]; then printf ' (since %s)' "$LAST_SHA"; fi
     printf '\n%s\n\n# Untrusted PR data\n' "$FALLBACK_NOTE"
 }
 
-# The diff to review, plus the whole-PR diff as reading context when updating.
+# The diff to review, its stat, and the whole-PR stat as context when updating.
 diff_blocks() {
-    data_block diff < "$DIFF_FILE"
-    if [ "$1" = update ]; then data_block full-diff < "$FULL_DIFF_FILE"; fi
+    bounded_head "$PROMPT_BLOCK_MAX_BYTES" diff-stat < "$DIFF_STAT_FILE" | data_block diff-stat
+    bounded_head "$PROMPT_DIFF_MAX_BYTES" diff < "$DIFF_FILE" | data_block diff
+    if [ "$1" = update ]; then
+        bounded_head "$PROMPT_BLOCK_MAX_BYTES" full-diff-stat < "$FULL_STAT_FILE" | data_block full-diff-stat
+    fi
 }
 
 review_context() {
@@ -24,7 +43,7 @@ review_context() {
 
 prompt_lessons() {
     printf '\n# Learned lessons\n'
-    cat "$ROOT/lessons.md"
+    bounded_head "$PROMPT_BLOCK_MAX_BYTES" lessons < "$ROOT/lessons.md"
 }
 
 # Prints each file named on stdin, one per line, followed by a blank line.
@@ -41,7 +60,7 @@ prompt_standing() {
     prompt_lessons
     if [ -f "${REPO_REVIEW_MD_FILE:-}" ]; then
         printf '\n# Base-branch REVIEW.md\n'
-        cat "$REPO_REVIEW_MD_FILE"
+        bounded_head "$PROMPT_BLOCK_MAX_BYTES" REVIEW.md < "$REPO_REVIEW_MD_FILE"
     fi
 }
 
@@ -73,7 +92,7 @@ stage_task_files() {
 # The intent is the one stage output a later stage can do without.
 intent_block() {
     if [ -s "${INTENT_FILE:-}" ]; then
-        data_block intent < "$INTENT_FILE"
+        bounded_head "$PROMPT_BLOCK_MAX_BYTES" intent < "$INTENT_FILE" | data_block intent
     else
         printf 'Not available: the intent stage did not finish.\n' | data_block intent
     fi
@@ -101,11 +120,13 @@ block_file() {
 
 emit_block() {
     case "$1" in
-        pr) printf '%s\n' "$PR_JSON" | data_block pr ;;
-        focus) printf '%s\n' "$FOCUS" | data_block focus ;;
+        pr) printf '%s\n' "$PR_JSON" | bounded_head "$PROMPT_BLOCK_MAX_BYTES" pr | data_block pr ;;
+        focus) printf '%s\n' "$FOCUS" | bounded_head "$PROMPT_BLOCK_MAX_BYTES" focus | data_block focus ;;
         intent) intent_block ;;
         diff) diff_blocks "$2" ;;
-        *) data_block "$1" < "$(block_file "$1")" ;;
+        tests) bounded_tail "$PROMPT_BLOCK_MAX_BYTES" tests < "$TEST_RESULT_FILE" | data_block tests ;;
+        previous-review) bounded_head "$PROMPT_BLOCK_MAX_BYTES" previous-review < "$PREV_REVIEW_FILE" | data_block previous-review ;;
+        *) bounded_head "$PROMPT_BLOCK_MAX_BYTES" "$1" < "$(block_file "$1")" | data_block "$1" ;;
     esac
 }
 
