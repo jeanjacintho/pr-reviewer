@@ -36,10 +36,25 @@ test_review_update_and_fallback() {
     assert_contains "$(cat "$FAKE_LOG.stdin")" "Mode: update (since $PRIOR_SHA)"
     assert_contains "$(cat "$FAKE_POSTS")" '**Update review** at '
     perl -0777 -ne '($d)=/<data name="diff">(.*?)<\/data>/s; exit !($d =~ /second change/ && $d !~ /\+first change/)' "$FAKE_LOG.stdin" || fail scope
+    assert_contains "$(cat "$FAKE_LOG.stdin")" '<data name="full-diff-stat">'
+    assert_not_contains "$(cat "$FAKE_LOG.stdin")" '<data name="full-diff">'
     reviewed_set o/r 7 deadbeef
     bash "$REVIEW_SCRIPT" update o/r 7 command || fail fallback
     assert_contains "$(cat "$FAKE_LOG.stdin")" 'Mode: full'
     assert_contains "$(cat "$FAKE_POSTS")" 'No usable previous review'
+}
+
+test_review_diff_omits_generated_files_but_lists_them_in_the_stat() {
+    review_setup
+    printf 'source change\n' >> "$FIXTURE_DIR/seed/file"
+    printf 'LOCK-SECRET\n' > "$FIXTURE_DIR/seed/package-lock.json"
+    printf 'MIN-SECRET\n' > "$FIXTURE_DIR/seed/app.min.js"
+    git -C "$FIXTURE_DIR/seed" add .
+    git -C "$FIXTURE_DIR/seed" commit -qm noise
+    git -C "$FIXTURE_DIR/seed" push -q origin HEAD:refs/pull/7/head
+    bash "$REVIEW_SCRIPT" full o/r 7 command || fail review
+    perl -0777 -ne '($d)=/<data name="diff">(.*?)<\/data>/s; exit !($d =~ /source change/ && $d !~ /LOCK-SECRET/ && $d !~ /MIN-SECRET/)' "$FAKE_LOG.stdin" || fail noise_diff
+    perl -0777 -ne '($s)=/<data name="diff-stat">(.*?)<\/data>/s; exit !($s =~ /package-lock\.json/ && $s =~ /app\.min\.js/ && $s =~ /file/)' "$FAKE_LOG.stdin" || fail noise_stat
 }
 
 test_review_codex_failures() {
@@ -117,7 +132,7 @@ test_review_global_model_is_the_default() {
     assert_contains "$(cat "$FAKE_LOG")" '-m global-model'
 }
 
-CLAUDE_FLAGS='-p --restricted --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format text'
+CLAUDE_FLAGS='-p --restricted --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format json'
 
 test_review_claude_engine_runs_read_only_in_the_worktree() {
     review_setup
@@ -143,6 +158,54 @@ test_review_claude_engine_uses_cli_defaults_when_empty() {
     assert_contains "$(cat "$FAKE_LOG")" "claude $CLAUDE_FLAGS"
     assert_not_contains "$(cat "$FAKE_LOG")" '--model'
     assert_not_contains "$(cat "$FAKE_LOG")" '--effort'
+}
+
+test_review_claude_json_result_and_usage_are_recorded() {
+    review_setup
+    repos_set engine claude
+    repos_set model sonnet
+    repos_set effort medium
+    export FAKE_CLAUDE_JSON=1
+    bash "$REVIEW_SCRIPT" full o/r 7 command || fail review
+    assert_one_review_comment
+    assert_contains "$(cat "$FAKE_POSTS")" 'A valid review'
+    assert_eq 1 "$(wc -l < "$STATE_DIR/usage.jsonl" | tr -d ' ')"
+    local usage="$(cat "$STATE_DIR/usage.jsonl")"
+    assert_contains "$usage" '"repo":"o/r"'
+    assert_contains "$usage" '"engine":"claude"'
+    assert_contains "$usage" '"model":"sonnet"'
+    assert_contains "$usage" '"effort":"medium"'
+    assert_contains "$usage" '"input_tokens":1234'
+    assert_contains "$usage" '"cache_creation_input_tokens":56'
+    assert_contains "$usage" '"cache_read_input_tokens":78'
+    assert_contains "$usage" '"output_tokens":90'
+    assert_contains "$usage" '"num_turns":4'
+    assert_contains "$usage" '"is_error":false'
+    assert_contains "$(cat "$STATE_DIR/poll.log")" 'Claude usage for o/r: input=1234 cache_write=56 cache_read=78 output=90 turns=4'
+}
+
+test_review_claude_json_without_usage_still_reviews() {
+    review_setup
+    repos_set engine claude
+    export FAKE_CLAUDE_JSON=1 FAKE_CLAUDE_NO_USAGE=1
+    bash "$REVIEW_SCRIPT" full o/r 7 command || fail review
+    assert_one_review_comment
+    assert_contains "$(cat "$FAKE_POSTS")" 'A valid review'
+    [ ! -e "$STATE_DIR/usage.jsonl" ] || fail usage_logged
+    assert_not_contains "$(cat "$STATE_DIR/poll.log")" 'Claude usage'
+}
+
+test_review_claude_json_error_is_reported_and_recorded() {
+    review_setup
+    repos_set engine claude
+    printf 'Failed to authenticate: this login reached its time limit.\n' > "$FAKE_CODEX_OUT"
+    export FAKE_CLAUDE_JSON=1 FAKE_CLAUDE_JSON_ERROR=true FAKE_CLAUDE_EXIT=1
+    bash "$REVIEW_SCRIPT" full o/r 7 command && fail review
+    assert_one_review_comment
+    assert_contains "$(cat "$FAKE_POSTS")" 'Review failed:'
+    assert_contains "$(cat "$STATE_DIR/poll.log")" 'Engine failed for o/r: Failed to authenticate: this login reached its time limit.'
+    assert_contains "$(cat "$STATE_DIR/usage.jsonl")" '"is_error":true'
+    assert_eq '' "$(reviewed_get o/r 7)"
 }
 
 test_review_codex_effort_is_passed_only_when_set() {

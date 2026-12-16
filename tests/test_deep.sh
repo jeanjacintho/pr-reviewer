@@ -245,7 +245,7 @@ test_deep_update_review_scopes_the_angles_to_the_new_commits() {
     dt_run update || fail review
     assert_contains "$(cat "$FAKE_POSTS")" '**Update review** at '
     assert_contains "$(cat "$FAKE_STAGES/prompt.angle-correctness")" "Mode: update (since $PRIOR_SHA)"
-    assert_contains "$(cat "$FAKE_STAGES/prompt.angle-correctness")" '<data name="full-diff">'
+    assert_contains "$(cat "$FAKE_STAGES/prompt.angle-correctness")" '<data name="full-diff-stat">'
     perl -0777 -ne '($d)=/<data name="diff">(.*?)<\/data>/s; exit !($d =~ /second change/ && $d !~ /\+first change/)' "$FAKE_STAGES/prompt.angle-correctness" || fail scope
 }
 

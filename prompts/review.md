@@ -39,10 +39,12 @@ for approvable notes. Use COMMENT for any medium, blocking or meaningful open
 item. The final nonblank line must be exactly one of these VERDICT forms.
 Do not append the SHA footer or marker; the caller adds them.
 
-In update mode, new findings must originate in the incremental diff. The full
-diff is read-only context for reassessing old findings. After the first line,
-include **Since last review (<old short SHA> → <new short SHA>)** — resolved:
-<old finding numbers> · still open: <old numbers and current path:line>.
-Use the supplied previous review. In full mode it is context to avoid repeating
-answered issues. The caller prefixes any fallback note before your output;
-do not repeat that note. Begin your output with the italic intent line.
+In update mode, new findings must originate in the incremental diff. The
+changed-file list and diff stat are context; read the worktree to reassess old
+findings. After the first line, include **Since last review (<old short SHA> →
+<new short SHA>)** — resolved: <old finding numbers> · still open: <old numbers
+and current path:line>. Use the supplied previous review. In full mode it is
+context to avoid repeating answered issues. Lockfiles and minified assets appear
+in the diff stat but are omitted from the diff text. The caller prefixes any
+fallback note before your output; do not repeat that note. Begin your output
+with the italic intent line.

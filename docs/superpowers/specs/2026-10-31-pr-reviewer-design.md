@@ -272,6 +272,36 @@ intenção ──┬─ ângulo 1 → verificação ─┐
 - **`repos.json`** ganha `depth` (`quick` ou `deep`). Se o campo faltar, vale `quick`, então as entradas antigas continuam como estão. O dashboard escolhe a profundidade por repositório, e um repositório novo adicionado por ele começa em `deep`.
 - **`tools/try-review <repo> <pr> [quick|deep]`** roda a revisão contra o head do PR e imprime o comentário sem escrever nada no GitHub (sem reação, sem comentário e sem estado). Serve para comparar `quick` e `deep` nos PRs em que o Jean já sabe qual bug passou.
 
+## Otimização de consumo (adendo de 2026-12-15, pedido do Jean)
+
+Reduz o consumo do plano Claude Code sem trocar de motor nem reusar sessão
+entre reviews. Substitui os pontos acima que mencionam `--output-format text`,
+o diff completo no `update` e o tamanho livre dos blocos de dados.
+
+- **Telemetria:** o Claude Code roda com `--output-format json`. O campo
+  `.result` vira o texto da revisão e `.usage` (`input_tokens`,
+  `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`),
+  junto com `num_turns`, `duration_ms`, `is_error` e `total_cost_usd`, é
+  gravado como uma linha em `state/usage.jsonl` e resumido no `poll.log`
+  (`Claude usage for <repo>: input=… cache_write=… cache_read=… output=… turns=…`).
+  Resposta em texto puro continua aceita como fallback.
+- **Tetos de contexto:** `PROMPT_BLOCK_MAX_BYTES` (padrão 16000) limita cada
+  bloco de dados (PR, foco, `diff-stat`, testes, revisão anterior, `REVIEW.md`
+  da base, lessons e saídas das etapas da revisão profunda);
+  `PROMPT_DIFF_MAX_BYTES` (padrão 64000) limita o diff. Um bloco cortado leva
+  o aviso `[Truncated <nome>: …]`; o log de testes guarda a primeira linha
+  (status) e a cauda do limite; o modelo pode ler o worktree para o resto.
+- **Diffs de ruído:** lockfiles conhecidos (`package-lock.json`, `yarn.lock`,
+  `pnpm-lock.yaml`, `bun.lockb`, `Cargo.lock`, `Gemfile.lock`,
+  `composer.lock`, `poetry.lock`, `go.sum`) e `*.min.js`/`*.min.css` ficam fora
+  do texto do diff, mas continuam listados no `diff-stat`.
+- **Contexto do `update`:** o diff completo do PR deixa de ir no prompt. Entram
+  `diff-stat` do diff incremental e `full-diff-stat` do PR inteiro; os achados
+  antigos são reavaliados lendo o worktree (via ferramentas do motor), como o
+  próprio `prompts/review.md` orienta.
+- **Configuração:** as duas variáveis novas podem ser sobrescritas em
+  `config.sh`; `config.example.sh` mostra os padrões.
+
 ## Decisões minhas (o Jean pode mudar)
 
 - **Bash + `gh` + `jq` + `codex exec`**. Sem Node/Python no bot. Exceção única: o dashboard local usa Node sem dependências.

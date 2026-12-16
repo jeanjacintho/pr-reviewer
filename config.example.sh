@@ -6,3 +6,5 @@ DEEP_PARALLEL=3                                  # engine calls at once in a dee
 STAGE_TIMEOUT_SECS=600                           # timeout of each deep review stage
 GH_RETRY_ATTEMPTS=4                              # tries per GitHub call that fails transiently
 GH_RETRY_DELAY=3                                 # seconds before the 2nd try; grows linearly
+PROMPT_BLOCK_MAX_BYTES=16000                     # cap per prompt data block (tests, review, rules)
+PROMPT_DIFF_MAX_BYTES=64000                      # cap for the diff text in the prompt
