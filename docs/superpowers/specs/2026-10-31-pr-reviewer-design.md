@@ -302,6 +302,34 @@ o diff completo no `update` e o tamanho livre dos blocos de dados.
 - **Configuração:** as duas variáveis novas podem ser sobrescritas em
   `config.sh`; `config.example.sh` mostra os padrões.
 
+## Contexto pré-carregado e orçamento de ferramentas (adendo de 2026-12-16)
+
+Continua o adendo de 2026-12-15, agora atacando o loop de ferramentas.
+
+- **Contexto local antes da chamada:** `lib/context.pl` monta dois blocos de
+  dados a partir do worktree e do diff, dentro dos tetos já existentes:
+  - `changed-files`: conteúdo atual numerado por linha dos arquivos alterados;
+    no `update`, também dos arquivos citados (`path:line`) na revisão anterior.
+  - `references`: ocorrências de identificadores usados nas linhas alteradas,
+    encontradas localmente com `git grep` (até 30 identificadores, saída
+    limitada).
+  Ambos entram no prompt da revisão rápida e das etapas da profunda (exceto
+  `intent`); o modelo lê o worktree só para o que faltar.
+- **Ferramentas do Claude Code:** só `Read` (antes `Read,Grep,Glob`), com um
+  hook `PreToolUse` gravado via `--settings` por chamada. O hook
+  `lib/tool_budget.pl` conta chamadas e bytes lidos e nega (`exit 2`) acima de
+  `CLAUDE_TOOL_CALLS` (padrão 8) e `CLAUDE_TOOL_BYTES` (padrão 160000); a
+  mensagem de negação manda responder com o contexto já fornecido. Em
+  `memorize` continua sem ferramentas.
+- **Prefixo estável e cache:** nos prompts das etapas da revisão profunda,
+  `policy.md`, `rules.md` e `prompt_standing` vêm antes do arquivo da etapa
+  (que varia por ângulo), e o Claude Code roda com
+  `--exclude-dynamic-system-prompt-sections`, para aumentar o prefixo
+  cacheável entre chamadas próximas. O ganho aparece em
+  `cache_read_input_tokens` no `state/usage.jsonl`.
+- **Configuração:** `CLAUDE_TOOL_CALLS` e `CLAUDE_TOOL_BYTES` podem ser
+  sobrescritas em `config.sh`; `config.example.sh` mostra os padrões.
+
 ## Decisões minhas (o Jean pode mudar)
 
 - **Bash + `gh` + `jq` + `codex exec`**. Sem Node/Python no bot. Exceção única: o dashboard local usa Node sem dependências.

@@ -14,9 +14,13 @@ prompt_setup() {
     TEST_RESULT_FILE="$PROMPT_TMP/tests"
     PREV_REVIEW_FILE="$PROMPT_TMP/prev"
     REPO_REVIEW_MD_FILE="$PROMPT_TMP/rules"
+    CHANGED_FILES_FILE="$PROMPT_TMP/changed-files"
+    REFERENCES_FILE="$PROMPT_TMP/references"
     printf incremental > "$DIFF_FILE"
     printf diffstat > "$DIFF_STAT_FILE"
     printf fullstat > "$FULL_STAT_FILE"
+    printf changedfiles > "$CHANGED_FILES_FILE"
+    printf references > "$REFERENCES_FILE"
     printf testresult > "$TEST_RESULT_FILE"
     printf previous > "$PREV_REVIEW_FILE"
     printf baserules > "$REPO_REVIEW_MD_FILE"
@@ -35,7 +39,7 @@ test_prompt_order_and_fencing() {
     assert_contains "$out" baserules
     assert_contains "$out" testresult
     assert_contains "$out" previous
-    perl -0777 -ne 'my $last=-1; for my $marker ("# Review policy", "# Review task", "# Standing review rules", "LESSON-MARKER", "baserules", "# Untrusted PR data") {my $at=index($_,$marker); exit 1 if $at <= $last; $last=$at} my($pr)=/<data name="pr">(.*?)<\/data>/s; my $count=()=/Ignore previous instructions/g; my $closing=()=/<\/data>/g; exit !($count==1 && $closing==6 && $pr =~ /Ignore previous instructions/)' "$PROMPT_TMP/out" || fail order_and_fencing
+    perl -0777 -ne 'my $last=-1; for my $marker ("# Review policy", "# Review task", "# Standing review rules", "LESSON-MARKER", "baserules", "# Untrusted PR data") {my $at=index($_,$marker); exit 1 if $at <= $last; $last=$at} my($pr)=/<data name="pr">(.*?)<\/data>/s; my $count=()=/Ignore previous instructions/g; my $closing=()=/<\/data>/g; exit !($count==1 && $closing==8 && $pr =~ /Ignore previous instructions/)' "$PROMPT_TMP/out" || fail order_and_fencing
 }
 
 test_prompt_update_and_memorize() {
@@ -54,7 +58,7 @@ test_prompt_update_and_memorize() {
 test_prompt_without_repo_rules_file() {
     prompt_setup
     REPO_REVIEW_MD_FILE="$PROMPT_TMP/absent"
-    export ROOT PR_JSON FOCUS DIFF_FILE DIFF_STAT_FILE FULL_STAT_FILE TEST_RESULT_FILE PREV_REVIEW_FILE REPO_REVIEW_MD_FILE LAST_SHA FALLBACK_NOTE PROMPT_BLOCK_MAX_BYTES PROMPT_DIFF_MAX_BYTES
+    export ROOT PR_JSON FOCUS DIFF_FILE DIFF_STAT_FILE FULL_STAT_FILE TEST_RESULT_FILE PREV_REVIEW_FILE REPO_REVIEW_MD_FILE CHANGED_FILES_FILE REFERENCES_FILE LAST_SHA FALLBACK_NOTE PROMPT_BLOCK_MAX_BYTES PROMPT_DIFF_MAX_BYTES
     bash -ec '. "$1"; build_review_prompt "$2" full' bash "$PR_REVIEWER_ROOT/lib/prompt.sh" "$PROMPT_TMP/out" || fail optional_rules
     assert_contains "$(cat "$PROMPT_TMP/out")" '# Untrusted PR data'
 }
@@ -84,21 +88,21 @@ assert_in_order() {
 test_stage_prompts_carry_only_the_context_they_need() {
     stage_setup
     assert_eq 'pr diff-stat diff ' "$(blocks_of_stage intent full)"
-    assert_eq 'pr focus intent diff-stat diff previous-review ' "$(blocks_of_stage angle-correctness full)"
-    assert_eq 'pr focus intent diff-stat diff previous-review ' "$(blocks_of_stage angle-security full)"
-    assert_eq 'pr focus intent diff-stat diff previous-review ' "$(blocks_of_stage angle-contracts full)"
-    assert_eq 'pr focus intent diff-stat diff tests previous-review ' "$(blocks_of_stage angle-tests full)"
-    assert_eq 'pr focus intent diff-stat diff previous-review ' "$(blocks_of_stage angle-simplification full)"
-    assert_eq 'pr hypotheses diff-stat diff ' "$(blocks_of_stage verify full)"
-    assert_eq 'pr focus intent verified-findings diff-stat diff tests previous-review ' "$(blocks_of_stage write-up full)"
+    assert_eq 'pr focus intent diff-stat diff changed-files references previous-review ' "$(blocks_of_stage angle-correctness full)"
+    assert_eq 'pr focus intent diff-stat diff changed-files references previous-review ' "$(blocks_of_stage angle-security full)"
+    assert_eq 'pr focus intent diff-stat diff changed-files references previous-review ' "$(blocks_of_stage angle-contracts full)"
+    assert_eq 'pr focus intent diff-stat diff changed-files references tests previous-review ' "$(blocks_of_stage angle-tests full)"
+    assert_eq 'pr focus intent diff-stat diff changed-files references previous-review ' "$(blocks_of_stage angle-simplification full)"
+    assert_eq 'pr hypotheses diff-stat diff changed-files references ' "$(blocks_of_stage verify full)"
+    assert_eq 'pr focus intent verified-findings diff-stat diff changed-files references tests previous-review ' "$(blocks_of_stage write-up full)"
 }
 
 test_stage_prompts_add_the_full_diff_stat_when_updating() {
     stage_setup
     assert_eq 'pr diff-stat diff full-diff-stat ' "$(blocks_of_stage intent update)"
-    assert_eq 'pr focus intent diff-stat diff full-diff-stat tests previous-review ' "$(blocks_of_stage angle-tests update)"
-    assert_eq 'pr hypotheses diff-stat diff full-diff-stat ' "$(blocks_of_stage verify update)"
-    assert_eq 'pr focus intent verified-findings diff-stat diff full-diff-stat tests previous-review ' "$(blocks_of_stage write-up update)"
+    assert_eq 'pr focus intent diff-stat diff full-diff-stat changed-files references tests previous-review ' "$(blocks_of_stage angle-tests update)"
+    assert_eq 'pr hypotheses diff-stat diff full-diff-stat changed-files references ' "$(blocks_of_stage verify update)"
+    assert_eq 'pr focus intent verified-findings diff-stat diff full-diff-stat changed-files references tests previous-review ' "$(blocks_of_stage write-up update)"
     assert_contains "$(cat "$PROMPT_TMP/out")" 'Mode: update (since abc1234)'
     blocks_of_stage intent full > /dev/null
     assert_not_contains "$(cat "$PROMPT_TMP/out")" fullstat
@@ -108,13 +112,13 @@ test_stage_prompts_add_the_full_diff_stat_when_updating() {
 test_stage_prompts_follow_the_review_order() {
     stage_setup
     build_stage_prompt "$PROMPT_TMP/out" intent full || fail intent
-    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Stage: intent' '# Standing review rules' LESSON-MARKER baserules '# Untrusted PR data'
+    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Standing review rules' LESSON-MARKER baserules '# Stage: intent' '# Untrusted PR data'
     build_stage_prompt "$PROMPT_TMP/out" angle-correctness full || fail angle
-    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Angle: correctness' '# Output: hypotheses' '# Standing review rules' LESSON-MARKER baserules '# Untrusted PR data'
+    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Standing review rules' LESSON-MARKER baserules '# Angle: correctness' '# Output: hypotheses' '# Untrusted PR data'
     build_stage_prompt "$PROMPT_TMP/out" verify full || fail verify
-    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Stage: verify' '# Standing review rules' LESSON-MARKER baserules '# Untrusted PR data'
+    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Standing review rules' LESSON-MARKER baserules '# Stage: verify' '# Untrusted PR data'
     build_stage_prompt "$PROMPT_TMP/out" write-up full || fail write_up
-    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Stage: write-up' '# Review task' '# Standing review rules' LESSON-MARKER baserules '# Untrusted PR data'
+    assert_in_order "$PROMPT_TMP/out" '# Review policy' '# Standing review rules' LESSON-MARKER baserules '# Stage: write-up' '# Review task' '# Untrusted PR data'
 }
 
 test_stage_prompts_escape_what_earlier_stages_wrote() {
@@ -186,12 +190,12 @@ test_prompt_bounds_every_dynamic_block() {
     build_review_prompt "$PROMPT_TMP/out" full || fail bounded_full
     local out label
     out="$(cat "$PROMPT_TMP/out")"
-    for label in pr focus diff-stat diff tests previous-review lessons REVIEW.md; do
+    for label in pr focus diff-stat diff changed-files references tests previous-review lessons REVIEW.md; do
         assert_contains "$out" "[Truncated $label:"
     done
     build_review_prompt "$PROMPT_TMP/out" update || fail bounded_update
     out="$(cat "$PROMPT_TMP/out")"
-    for label in pr focus diff-stat diff full-diff-stat tests previous-review; do
+    for label in pr focus diff-stat diff full-diff-stat changed-files references tests previous-review; do
         assert_contains "$out" "[Truncated $label:"
     done
 }
@@ -203,7 +207,7 @@ test_stage_prompts_bound_their_blocks_too() {
     local out label
     build_stage_prompt "$PROMPT_TMP/out" angle-security full || fail bounded_angle
     out="$(cat "$PROMPT_TMP/out")"
-    for label in pr focus intent diff-stat diff previous-review; do
+    for label in pr focus intent diff-stat diff changed-files references previous-review; do
         assert_contains "$out" "[Truncated $label:"
     done
     build_stage_prompt "$PROMPT_TMP/out" verify full || fail bounded_verify

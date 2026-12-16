@@ -33,6 +33,7 @@ test_memorize_with_claude_has_no_tools() {
     printf -- '- Existing rule (from o/r#1)\n- Do not flag X (from o/r#7)\n' > "$FAKE_CODEX_OUT"
     bash "$MEMORIZE_SCRIPT" o/r 7 command || fail memorize
     assert_contains "$(cat "$FAKE_LOG")" 'claude -p --restricted --tools  --permission-mode dontAsk'
+    assert_not_contains "$(cat "$FAKE_LOG")" '--settings'
     assert_eq "$(cat "$FAKE_CODEX_OUT")" "$(cat "$ROOT/lessons.md")"
 }
 

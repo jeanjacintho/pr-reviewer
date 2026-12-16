@@ -2,6 +2,11 @@
 set -euo pipefail
 printf 'claude %s\n' "$*" >> "$FAKE_LOG"
 printf '%s\n' "$PWD" > "$FAKE_LOG.claude-pwd"
+previous=''
+for arg in "$@"; do
+    if [ "$previous" = "--settings" ]; then cp "$arg" "$FAKE_LOG.claude-settings"; fi
+    previous="$arg"
+done
 input="$(mktemp "$FAKE_LOG.in.XXXXXX")"
 cat > "$input"
 cp "$input" "$FAKE_LOG.stdin"

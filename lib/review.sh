@@ -1,3 +1,5 @@
+CONTEXT_PL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/context.pl"
+
 review_cleanup() {
     trap - ERR
     set +e
@@ -75,6 +77,10 @@ diff_stat() {
     git -C "$REVIEW_WT" diff --stat --no-ext-diff --no-textconv "$1" "$2" > "$3"
 }
 
+build_context_pack() {
+    perl "$CONTEXT_PL" "$REVIEW_WT" "$DIFF_FILE" "$MODE" "$PREV_REVIEW_FILE" "$CHANGED_FILES_FILE" "$REFERENCES_FILE"
+}
+
 review_inputs() {
     local base merge_base body
     base="$(printf '%s' "$PR_JSON" | jq -r .baseRefName)"
@@ -89,6 +95,7 @@ review_inputs() {
     fi
     base_file "$REPO" "$base" REVIEW.md > "$REPO_REVIEW_MD_FILE"
     prev_review "$REPO" "$PR" > "$PREV_REVIEW_FILE"
+    build_context_pack
     body="$(comment_body "$COMMENT_ID")"
     FOCUS="$(parse_command "$body")"
     FOCUS="${FOCUS#*$'\t'}"
@@ -166,6 +173,7 @@ review_main() {
     DEPTH="$(repo_depth "$REPO")"
     if [ "$MODE" = noop ]; then review_noop; return; fi
     DIFF_FILE="$REVIEW_TMP/diff" DIFF_STAT_FILE="$REVIEW_TMP/diff-stat" FULL_STAT_FILE="$REVIEW_TMP/full-stat"
+    CHANGED_FILES_FILE="$REVIEW_TMP/changed-files" REFERENCES_FILE="$REVIEW_TMP/references"
     TEST_RESULT_FILE="$REVIEW_TMP/tests" PREV_REVIEW_FILE="$REVIEW_TMP/previous"
     REPO_REVIEW_MD_FILE="$REVIEW_TMP/base-rules"
     PHASE='could not prepare review context'

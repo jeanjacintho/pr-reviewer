@@ -146,7 +146,7 @@ function commandPreview(repo) {
   const model = repo.model;
   const effort = repo.effort;
   if (repo.engine === 'claude') {
-    return ['claude -p --restricted --tools Read,Grep,Glob --output-format json', model && `--model ${model}`, effort && `--effort ${effort}`].filter(Boolean).join(' ');
+    return ['claude -p --restricted --tools Read --exclude-dynamic-system-prompt-sections --output-format json', model && `--model ${model}`, effort && `--effort ${effort}`].filter(Boolean).join(' ');
   }
   return ['codex exec --sandbox read-only', model && `-m ${model}`, effort && `-c model_reasoning_effort=${effort}`].filter(Boolean).join(' ');
 }

@@ -1,12 +1,18 @@
+TOOL_BUDGET_PL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tool_budget.pl"
+
 # Claude Code in print mode, read-only: --restricted drops shell, code and
-# network tools and ignores user and project settings; only file reading
-# tools stay, and none at all for text-only tasks.
+# network tools and ignores user and project settings; only Read stays, under
+# a per-review budget, and no tools at all for text-only tasks.
 claude_text() {
-    local repo="$1" seconds="$2" directory="$3" output="$4" prompt="$5" tools='Read,Grep,Glob' model effort raw="$4.raw" rc=0
+    local repo="$1" seconds="$2" directory="$3" output="$4" prompt="$5" tools='Read' model effort raw="$4.raw" rc=0 settings="$4.settings.json"
     if [ "${6:-}" = text ]; then tools=''; fi
     model="$(repo_model "$repo")"
     effort="$(repo_effort "$repo")"
-    local args=(-p --restricted --tools "$tools" --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format json)
+    local args=(-p --restricted --tools "$tools" --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --exclude-dynamic-system-prompt-sections --output-format json)
+    if [ -n "$tools" ]; then
+        claude_write_settings "$settings" "$output.tools"
+        args+=( --settings "$settings" )
+    fi
     if [ -n "$model" ]; then args+=( --model "$model" ); fi
     if [ -n "$effort" ]; then args+=( --effort "$effort" ); fi
     # A separate bash enters the directory, not a ( ) subshell: when a subshell
@@ -15,6 +21,16 @@ claude_text() {
     claude_finish "$repo" "$model" "$effort" "$raw" "$output"
     rm -f "$raw"
     return "$rc"
+}
+
+# Writes the PreToolUse hook that enforces the Read call and byte budgets.
+claude_write_settings() {
+    local settings="$1" state="$2"
+    jq -n --arg pl "$TOOL_BUDGET_PL" --arg state "$state" \
+        --argjson calls "$CLAUDE_TOOL_CALLS" --argjson bytes "$CLAUDE_TOOL_BYTES" '
+        {hooks: {PreToolUse: [{matcher: "Read", hooks: [{type: "command",
+          command: ("perl " + ($pl | @sh) + " " + ($state | @sh) + " "
+            + ($calls | tostring) + " " + ($bytes | tostring))}]}]}}' > "$settings"
 }
 
 # The JSON envelope carries both the review text and the usage numbers. A
