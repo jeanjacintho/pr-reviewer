@@ -8,3 +8,5 @@ GH_RETRY_ATTEMPTS=4                              # tries per GitHub call that fa
 GH_RETRY_DELAY=3                                 # seconds before the 2nd try; grows linearly
 PROMPT_BLOCK_MAX_BYTES=16000                     # cap per prompt data block (tests, review, rules)
 PROMPT_DIFF_MAX_BYTES=64000                      # cap for the diff text in the prompt
+CLAUDE_TOOL_CALLS=8                              # max Read calls per Claude review
+CLAUDE_TOOL_BYTES=160000                         # max bytes read per Claude review

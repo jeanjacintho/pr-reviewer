@@ -86,6 +86,8 @@ Global settings (`config.sh`, ignored by Git):
 | `CODEX_MODEL` | Default model for repositories that set none; empty uses Codex's configured default |
 | `PROMPT_BLOCK_MAX_BYTES` | Byte cap for each prompt data block (PR, tests, previous review, rules, stats); default 16000 |
 | `PROMPT_DIFF_MAX_BYTES` | Byte cap for the diff in the prompt; default 64000 |
+| `CLAUDE_TOOL_CALLS` | Maximum `Read` calls per Claude Code review; default 8 |
+| `CLAUDE_TOOL_BYTES` | Maximum bytes read through `Read` per Claude Code review; default 160000 |
 
 Per-repository settings (`repos.json`, ignored by Git, read on every poll cycle):
 

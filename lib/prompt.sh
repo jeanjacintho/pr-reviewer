@@ -38,7 +38,7 @@ diff_blocks() {
 review_context() {
     local block
     context_head "$1"
-    for block in pr focus diff tests previous-review; do emit_block "$block" "$1"; done
+    for block in pr focus diff changed-files references tests previous-review; do emit_block "$block" "$1"; done
 }
 
 prompt_lessons() {
@@ -102,10 +102,10 @@ intent_block() {
 stage_blocks() {
     case "$1" in
         intent) echo 'pr diff' ;;
-        verify) echo 'pr hypotheses diff' ;;
-        write-up) echo 'pr focus intent verified-findings diff tests previous-review' ;;
-        angle-tests) echo 'pr focus intent diff tests previous-review' ;;
-        *) echo 'pr focus intent diff previous-review' ;;
+        verify) echo 'pr hypotheses diff changed-files references' ;;
+        write-up) echo 'pr focus intent verified-findings diff changed-files references tests previous-review' ;;
+        angle-tests) echo 'pr focus intent diff changed-files references tests previous-review' ;;
+        *) echo 'pr focus intent diff changed-files references previous-review' ;;
     esac
 }
 
@@ -118,15 +118,23 @@ block_file() {
     esac
 }
 
-emit_block() {
+emit_file_block() {
     case "$1" in
         pr) printf '%s\n' "$PR_JSON" | bounded_head "$PROMPT_BLOCK_MAX_BYTES" pr | data_block pr ;;
         focus) printf '%s\n' "$FOCUS" | bounded_head "$PROMPT_BLOCK_MAX_BYTES" focus | data_block focus ;;
-        intent) intent_block ;;
-        diff) diff_blocks "$2" ;;
+        changed-files) bounded_head "$PROMPT_BLOCK_MAX_BYTES" changed-files < "$CHANGED_FILES_FILE" | data_block changed-files ;;
+        references) bounded_head "$PROMPT_BLOCK_MAX_BYTES" references < "$REFERENCES_FILE" | data_block references ;;
         tests) bounded_tail "$PROMPT_BLOCK_MAX_BYTES" tests < "$TEST_RESULT_FILE" | data_block tests ;;
         previous-review) bounded_head "$PROMPT_BLOCK_MAX_BYTES" previous-review < "$PREV_REVIEW_FILE" | data_block previous-review ;;
         *) bounded_head "$PROMPT_BLOCK_MAX_BYTES" "$1" < "$(block_file "$1")" | data_block "$1" ;;
+    esac
+}
+
+emit_block() {
+    case "$1" in
+        intent) intent_block ;;
+        diff) diff_blocks "$2" ;;
+        *) emit_file_block "$1" ;;
     esac
 }
 
@@ -143,10 +151,9 @@ build_stage_prompt() {
     local tasks
     tasks="$(stage_task_files "$2")" || return 1
     {
-        printf '%s\n' "$ROOT/prompts/policy.md" | cat_each
-        printf '%s\n' "$tasks" | cat_each
-        printf '%s\n' "$ROOT/rules.md" | cat_each
+        printf '%s\n' "$ROOT/prompts/policy.md" "$ROOT/rules.md" | cat_each
         prompt_standing
+        printf '%s\n' "$tasks" | cat_each
         stage_context "$2" "$3"
     } > "$1"
 }

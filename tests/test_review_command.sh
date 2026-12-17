@@ -57,6 +57,17 @@ test_review_diff_omits_generated_files_but_lists_them_in_the_stat() {
     perl -0777 -ne '($s)=/<data name="diff-stat">(.*?)<\/data>/s; exit !($s =~ /package-lock\.json/ && $s =~ /app\.min\.js/ && $s =~ /file/)' "$FAKE_LOG.stdin" || fail noise_stat
 }
 
+test_review_prompt_preloads_changed_files_and_references() {
+    review_setup
+    bash "$REVIEW_SCRIPT" full o/r 7 command || fail review
+    local prompt="$(cat "$FAKE_LOG.stdin")"
+    assert_contains "$prompt" '<data name="changed-files">'
+    assert_contains "$prompt" '### file'
+    assert_contains "$prompt" '3| second change'
+    assert_contains "$prompt" '<data name="references">'
+    assert_contains "$prompt" 'file:3:second change'
+}
+
 test_review_codex_failures() {
     review_setup
     local kind
@@ -132,7 +143,7 @@ test_review_global_model_is_the_default() {
     assert_contains "$(cat "$FAKE_LOG")" '-m global-model'
 }
 
-CLAUDE_FLAGS='-p --restricted --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format json'
+CLAUDE_FLAGS='-p --restricted --tools Read --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --exclude-dynamic-system-prompt-sections --output-format json'
 
 test_review_claude_engine_runs_read_only_in_the_worktree() {
     review_setup
@@ -142,11 +153,15 @@ test_review_claude_engine_runs_read_only_in_the_worktree() {
     repos_set effort high
     bash "$REVIEW_SCRIPT" full o/r 7 command || fail review
     local calls="$(cat "$FAKE_LOG")"
-    assert_contains "$calls" "claude $CLAUDE_FLAGS --model opus --effort high"
+    assert_contains "$calls" "claude $CLAUDE_FLAGS --settings "
+    assert_contains "$calls" '--model opus --effort high'
     assert_not_contains "$calls" 'codex '
     assert_not_contains "$calls" 'global-model'
     assert_eq "$WORK_DIR/wt/o+r-7-review" "$(cat "$FAKE_LOG.claude-pwd")"
     assert_contains "$(cat "$FAKE_LOG.stdin")" 'VERDICT'
+    assert_eq 'Read' "$(jq -r '.hooks.PreToolUse[0].matcher' "$FAKE_LOG.claude-settings")"
+    assert_contains "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$FAKE_LOG.claude-settings")" 'tool_budget.pl'
+    assert_contains "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$FAKE_LOG.claude-settings")" ' 8 160000'
     assert_one_review_comment
     assert_contains "$(cat "$FAKE_POSTS")" 'A valid review'
 }
@@ -155,7 +170,7 @@ test_review_claude_engine_uses_cli_defaults_when_empty() {
     review_setup
     repos_set engine claude
     bash "$REVIEW_SCRIPT" full o/r 7 command || fail review
-    assert_contains "$(cat "$FAKE_LOG")" "claude $CLAUDE_FLAGS"
+    assert_contains "$(cat "$FAKE_LOG")" "claude $CLAUDE_FLAGS --settings "
     assert_not_contains "$(cat "$FAKE_LOG")" '--model'
     assert_not_contains "$(cat "$FAKE_LOG")" '--effort'
 }
