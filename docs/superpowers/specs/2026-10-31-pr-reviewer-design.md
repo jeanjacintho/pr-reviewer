@@ -330,6 +330,22 @@ Continua o adendo de 2026-12-15, agora atacando o loop de ferramentas.
 - **Configuração:** `CLAUDE_TOOL_CALLS` e `CLAUDE_TOOL_BYTES` podem ser
   sobrescritas em `config.sh`; `config.example.sh` mostra os padrões.
 
+## Effort adaptativo e uso no dashboard (adendo de 2026-12-17)
+
+- **Effort adaptativo:** com `ADAPTIVE_EFFORT=1` (padrão), `review_effort`
+  usa `low` para: revisões `update` cujo diff incremental tem até
+  `ADAPTIVE_EFFORT_BYTES` bytes (padrão 12000), `memorize` e a etapa `intent`
+  da revisão profunda. Revisões completas, `update` maiores e as demais etapas
+  do `deep` mantêm o `effort` do repositório. `ADAPTIVE_EFFORT=0` restaura o
+  esforço configurado em tudo. Vale para os dois motores (Claude Code e Codex).
+- **Dashboard:** `/api/activity` também devolve o resumo de
+  `state/usage.jsonl` (`all`, `last5h` e `by_repo`, com chamadas, tokens de
+  entrada, cache, saída e turnos). A página Activity mostra cartões das
+  chamadas Claude nas últimas 5 horas e os totais, filtrados pelo repositório
+  selecionado; linhas de log com limite/cota entram em "Problems".
+- **Configuração:** `ADAPTIVE_EFFORT` e `ADAPTIVE_EFFORT_BYTES` podem ser
+  sobrescritas em `config.sh`; `config.example.sh` mostra os padrões.
+
 ## Decisões minhas (o Jean pode mudar)
 
 - **Bash + `gh` + `jq` + `codex exec`**. Sem Node/Python no bot. Exceção única: o dashboard local usa Node sem dependências.

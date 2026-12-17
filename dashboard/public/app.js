@@ -18,7 +18,7 @@ const state = {
   errorRepos: new Set(),
   engines: null,
   enginesError: '',
-  activity: { reviews: [], log: [] },
+  activity: { reviews: [], log: [], usage: null },
   activityAt: 0,
   activityError: '',
   activityRepo: '',
@@ -668,7 +668,7 @@ async function loadRepos() {
 /* ---------- Activity ---------- */
 
 function logKind(message) {
-  if (/fail|error|invalid|missing|timed out|unknown/i.test(message)) return 'bad';
+  if (/fail|error|invalid|missing|timed out|unknown|limit|quota/i.test(message)) return 'bad';
   if (/^(Reviewed|Learned)\b/.test(message)) return 'good';
   if (/^Dispatch\b/.test(message)) return 'info';
   return '';
@@ -729,6 +729,36 @@ function stat(tint, iconName, value, label) {
     el('div', {}, el('div', { className: 'stat-value', textContent: value }), el('div', { className: 'stat-label', textContent: label })));
 }
 
+function emptyUsage() {
+  return { calls: 0, input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0, num_turns: 0 };
+}
+
+function usageFor(repoKey) {
+  const usage = state.activity.usage;
+  if (!usage) return { all: emptyUsage(), last5h: emptyUsage() };
+  if (!repoKey) return usage;
+  return usage.by_repo[repoKey] || { all: emptyUsage(), last5h: emptyUsage() };
+}
+
+function usageInput(bucket) {
+  return bucket.input_tokens + bucket.cache_creation_input_tokens + bucket.cache_read_input_tokens;
+}
+
+function renderUsage(repoKey) {
+  const totals = usageFor(repoKey);
+  const last = totals.last5h;
+  const all = totals.all;
+  const fmt = (value) => Number(value || 0).toLocaleString();
+  $('#usage-stats').replaceChildren(
+    stat('mint', 'chat', fmt(last.calls), 'Claude calls (5h)'),
+    stat('blue', 'terminal', fmt(usageInput(last)), 'Input tokens (5h)'),
+    stat('purple', 'eye', fmt(last.cache_read_input_tokens), 'Cached reads (5h)'),
+    stat('yellow', 'shield', fmt(last.output_tokens), 'Output tokens (5h)'));
+  $('#usage-detail').textContent = all.calls
+    ? `All time: ${fmt(all.calls)} calls · ${fmt(usageInput(all))} input tokens (${fmt(all.cache_read_input_tokens)} cached) · ${fmt(all.output_tokens)} output tokens`
+    : 'No Claude calls recorded yet. Usage appears here after the next review that uses Claude Code.';
+}
+
 function renderActivityFilter() {
   const selectBox = $('#activity-repo');
   const names = [...new Set([...state.repos.map((repo) => repo.repo), ...state.activity.reviews.map((review) => review.repo)])].sort();
@@ -754,6 +784,7 @@ function renderActivityPage() {
     stat('blue', 'eye', String(repos.filter((repo) => repo.enabled).length), 'Repositories watched'),
     stat('purple', 'users', String(people), 'Trusted people'),
     stat(problems ? 'pink' : 'yellow', 'alert', String(problems), 'Problems in the log'));
+  renderUsage(repoKey);
 
   if (state.activityError) {
     $('#reviews').replaceChildren(note('bad', 'alert', state.activityError));

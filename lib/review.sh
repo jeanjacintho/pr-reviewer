@@ -158,6 +158,7 @@ review_publish() {
 
 review_main() {
     local requested="$1"
+    REVIEW_KIND=review
     REPO="$2" PR="$3" COMMENT_ID="$4"
     REVIEW_TMP="$(mktemp -d)"
     REVIEW_WT='' TEST_WT='' TEST_PID='' DEEP_PIDS='' POST_ATTEMPTED=no HAS_EYES=yes

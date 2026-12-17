@@ -87,6 +87,50 @@ function logTail(root) {
   }
 }
 
+const USAGE_FIELDS = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens', 'num_turns'];
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+
+function emptyUsage() {
+  return { calls: 0, ...Object.fromEntries(USAGE_FIELDS.map((field) => [field, 0])) };
+}
+
+function addUsage(total, record) {
+  total.calls += 1;
+  for (const field of USAGE_FIELDS) total[field] += Number(record[field]) || 0;
+}
+
+function usageSummary(root) {
+  const summary = { all: emptyUsage(), last5h: emptyUsage(), by_repo: {} };
+  let lines;
+  try {
+    lines = fs.readFileSync(path.join(root, 'state', 'usage.jsonl'), 'utf8').split('\n');
+  } catch (error) {
+    if (error.code === 'ENOENT') return summary;
+    throw error;
+  }
+  const cutoff = Date.now() - FIVE_HOURS_MS;
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    const repo = typeof record.repo === 'string' ? record.repo.toLowerCase() : '';
+    const bucket = summary.by_repo[repo] || (summary.by_repo[repo] = { all: emptyUsage(), last5h: emptyUsage() });
+    addUsage(summary.all, record);
+    addUsage(bucket.all, record);
+    const at = Date.parse(record.at);
+    if (Number.isFinite(at) && at >= cutoff) {
+      addUsage(summary.last5h, record);
+      addUsage(bucket.last5h, record);
+    }
+  }
+  return summary;
+}
+
 async function putRepos(req, file) {
   if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'content type must be application/json');
   let input;
@@ -147,7 +191,7 @@ function createServer({ root, engines = cached(() => listEngines(), ENGINES_TTL_
       GET: () => readJsonFile(reposFile, { repos: [] }),
       PUT: (req) => putRepos(req, reposFile),
     },
-    '/api/activity': { GET: () => ({ reviews: reviews(root), log: logTail(root) }) },
+    '/api/activity': { GET: () => ({ reviews: reviews(root), log: logTail(root), usage: usageSummary(root) }) },
     '/api/engines': { GET: () => ({ engines: engines() }) },
   };
 

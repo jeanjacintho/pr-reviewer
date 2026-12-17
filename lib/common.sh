@@ -12,6 +12,8 @@ PROMPT_BLOCK_MAX_BYTES="${PROMPT_BLOCK_MAX_BYTES:-16000}"
 PROMPT_DIFF_MAX_BYTES="${PROMPT_DIFF_MAX_BYTES:-64000}"
 CLAUDE_TOOL_CALLS="${CLAUDE_TOOL_CALLS:-8}"
 CLAUDE_TOOL_BYTES="${CLAUDE_TOOL_BYTES:-160000}"
+ADAPTIVE_EFFORT="${ADAPTIVE_EFFORT:-1}"
+ADAPTIVE_EFFORT_BYTES="${ADAPTIVE_EFFORT_BYTES:-12000}"
 if [ -f "${PR_REVIEWER_CONFIG:-$ROOT/config.sh}" ]; then
     . "${PR_REVIEWER_CONFIG:-$ROOT/config.sh}"
 fi
@@ -41,4 +43,26 @@ run_with_timeout() {
         my $status = $?; alarm 0;
         exit(($status & 127) ? 128 + ($status & 127) : $status >> 8);
     ' "$@"
+}
+
+# Lowers the effort only where it is cheap: small incremental updates and
+# memorize use low; full reviews and the deep stages keep the repo setting.
+# ADAPTIVE_EFFORT=0 restores the configured effort everywhere.
+review_effort() {
+    local repo="$1" effort size
+    effort="$(repo_effort "$repo")"
+    if [ "${ADAPTIVE_EFFORT:-1}" = 0 ]; then printf '%s\n' "$effort"; return; fi
+    if [ "${REVIEW_KIND:-}" = memorize ] || [ "${DEEP_STAGE:-}" = intent ]; then
+        printf 'low\n'
+        return
+    fi
+    if [ "${REVIEW_KIND:-}" = review ]; then
+        if [ "${MODE:-}" = update ]; then
+            if [ -f "${DIFF_FILE:-}" ]; then
+                size="$(wc -c < "$DIFF_FILE" | tr -d ' ')"
+                if [ "$size" -le "${ADAPTIVE_EFFORT_BYTES:-12000}" ]; then printf 'low\n'; return; fi
+            fi
+        fi
+    fi
+    printf '%s\n' "$effort"
 }

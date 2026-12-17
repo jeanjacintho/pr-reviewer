@@ -14,7 +14,7 @@ codex_text() {
     local repo="$1" seconds="$2" directory="$3" output="$4" prompt="$5" model effort
     model="$(repo_model "$repo")"
     model="${model:-$CODEX_MODEL}"
-    effort="$(repo_effort "$repo")"
+    effort="$(review_effort "$repo")"
     codex_safety "$directory" || return 1
     local args=(exec --sandbox read-only -C "$directory" --output-last-message "$output")
     args+=( "${CODEX_SAFETY_ARGS[@]}" )
