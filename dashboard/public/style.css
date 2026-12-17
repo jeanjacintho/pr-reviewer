@@ -273,6 +273,7 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
 .stat-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; flex: none; }
 .stat-value { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--muted); font-size: 12.5px; }
+.usage-card .stats { margin-bottom: 10px; }
 .table { width: 100%; border-collapse: collapse; }
 .table th { padding: 0 12px 10px; color: var(--faint); font-size: 12px; font-weight: 500; text-align: left; border-bottom: 1px solid var(--line); }
 .table td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }

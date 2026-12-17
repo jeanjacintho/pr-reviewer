@@ -10,3 +10,5 @@ PROMPT_BLOCK_MAX_BYTES=16000                     # cap per prompt data block (te
 PROMPT_DIFF_MAX_BYTES=64000                      # cap for the diff text in the prompt
 CLAUDE_TOOL_CALLS=8                              # max Read calls per Claude review
 CLAUDE_TOOL_BYTES=160000                         # max bytes read per Claude review
+ADAPTIVE_EFFORT=1                                # low effort for small updates, memorize and intent
+ADAPTIVE_EFFORT_BYTES=12000                      # update diff size that still uses low effort

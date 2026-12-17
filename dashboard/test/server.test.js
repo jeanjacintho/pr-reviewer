@@ -131,7 +131,31 @@ test('GET /api/activity lists reviews newest first and the log tail', () =>
 test('GET /api/activity works with no state yet', () =>
   withServer(async ({ port }) => {
     const res = await request(port, { url: '/api/activity' });
-    assert.deepEqual([res.status, res.body], [200, { reviews: [], log: [] }]);
+    const empty = { calls: 0, input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0, num_turns: 0 };
+    assert.deepEqual([res.status, res.body], [200, { reviews: [], log: [], usage: { all: empty, last5h: empty, by_repo: {} } }]);
+  }));
+
+test('GET /api/activity summarizes Claude usage over the last five hours', () =>
+  withServer(async ({ port, root }) => {
+    const now = Date.now();
+    const records = [
+      { at: new Date(now - 3600 * 1000).toISOString(), repo: 'o/a', input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: 30, num_turns: 2 },
+      { at: new Date(now - 6 * 3600 * 1000).toISOString(), repo: 'o/a', input_tokens: 1, cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 4, num_turns: 1 },
+      { at: new Date(now - 3600 * 1000).toISOString(), repo: 'O/B', input_tokens: 7, output_tokens: 8 },
+    ];
+    fs.writeFileSync(path.join(root, 'state', 'usage.jsonl'), `${records.map((record) => JSON.stringify(record)).join('\n')}\nnot json\n[]\n`);
+    const res = await request(port, { url: '/api/activity' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.usage.all, {
+      calls: 3, input_tokens: 18, cache_creation_input_tokens: 7, cache_read_input_tokens: 23, output_tokens: 42, num_turns: 3,
+    });
+    assert.deepEqual(res.body.usage.last5h, {
+      calls: 2, input_tokens: 17, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: 38, num_turns: 2,
+    });
+    assert.deepEqual(res.body.usage.by_repo['o/a'].last5h, {
+      calls: 1, input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 20, output_tokens: 30, num_turns: 2,
+    });
+    assert.equal(res.body.usage.by_repo['o/b'].all.calls, 1);
   }));
 
 test('unknown paths are 404 and wrong methods are 405', () =>

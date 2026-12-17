@@ -223,6 +223,29 @@ test_review_claude_json_error_is_reported_and_recorded() {
     assert_eq '' "$(reviewed_get o/r 7)"
 }
 
+test_review_adaptive_effort_lowers_small_updates_only() {
+    review_setup
+    repos_set engine claude
+    repos_set effort high
+    reviewed_set o/r 7 "$PRIOR_SHA"
+    bash "$REVIEW_SCRIPT" update o/r 7 command || fail update
+    assert_contains "$(cat "$FAKE_LOG")" '--effort low'
+    : > "$FAKE_LOG"
+    : > "$FAKE_POSTS"
+    bash "$REVIEW_SCRIPT" full o/r 7 command || fail full
+    assert_contains "$(cat "$FAKE_LOG")" '--effort high'
+}
+
+test_review_adaptive_effort_can_be_disabled() {
+    review_setup
+    repos_set engine claude
+    repos_set effort high
+    reviewed_set o/r 7 "$PRIOR_SHA"
+    printf '\nADAPTIVE_EFFORT=0\n' >> "$PR_REVIEWER_CONFIG"
+    bash "$REVIEW_SCRIPT" update o/r 7 command || fail update
+    assert_contains "$(cat "$FAKE_LOG")" '--effort high'
+}
+
 test_review_codex_effort_is_passed_only_when_set() {
     review_setup
     bash "$REVIEW_SCRIPT" full o/r 7 command || fail default_effort

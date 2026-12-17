@@ -26,6 +26,7 @@ memorize_save() {
 }
 
 memorize_main() {
+    REVIEW_KIND=memorize
     REPO="$1" PR="$2" COMMENT_ID="$3"
     MEMORY_TMP="$(mktemp -d)" POST_ATTEMPTED=no
     MEMORY_REPLACEMENT="$MEMORY_TMP/replacement"

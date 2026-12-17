@@ -25,6 +25,7 @@ deep_settings() {
 deep_stage() {
     local name="$1" started rc=0
     started="$(date +%s)"
+    DEEP_STAGE="$2"
     build_stage_prompt "$DEEP_DIR/$name.prompt" "$2" "$MODE"
     engine_text "$REPO" "$STAGE_TIMEOUT_SECS" "$REVIEW_WT" "$3" "$DEEP_DIR/$name.prompt" || rc=$?
     if [ "$rc" -eq 0 ]; then

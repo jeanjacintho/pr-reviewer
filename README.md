@@ -88,6 +88,8 @@ Global settings (`config.sh`, ignored by Git):
 | `PROMPT_DIFF_MAX_BYTES` | Byte cap for the diff in the prompt; default 64000 |
 | `CLAUDE_TOOL_CALLS` | Maximum `Read` calls per Claude Code review; default 8 |
 | `CLAUDE_TOOL_BYTES` | Maximum bytes read through `Read` per Claude Code review; default 160000 |
+| `ADAPTIVE_EFFORT` | `1` uses low effort for small updates, memorize and deep intent; `0` keeps each repo's effort; default 1 |
+| `ADAPTIVE_EFFORT_BYTES` | Incremental diff size that still gets low effort in update reviews; default 12000 |
 
 Per-repository settings (`repos.json`, ignored by Git, read on every poll cycle):
 
@@ -124,7 +126,8 @@ learned. GitHub has no ✅ reaction, so the design's success check maps to HOORA
 
 State is under `state/`: `started-at`, `seen.json`, `reviewed.json`, `poll.log`
 (rotated at 1 MiB), `usage.jsonl` (one line per Claude Code call with token
-usage and turn count), and launchd stdout/stderr in `launchd.log`. Repository caches
+usage and turn count; the dashboard Activity page summarizes the last 5 hours
+and all time), and launchd stdout/stderr in `launchd.log`. Repository caches
 and disposable worktrees live under `work/`. A directory lock serializes polling;
 a stale lock is reclaimed when its owner is no longer alive. Do not delete state
 to retry a failed command; submit a new command instead.

@@ -7,7 +7,7 @@ claude_text() {
     local repo="$1" seconds="$2" directory="$3" output="$4" prompt="$5" tools='Read' model effort raw="$4.raw" rc=0 settings="$4.settings.json"
     if [ "${6:-}" = text ]; then tools=''; fi
     model="$(repo_model "$repo")"
-    effort="$(repo_effort "$repo")"
+    effort="$(review_effort "$repo")"
     local args=(-p --restricted --tools "$tools" --permission-mode dontAsk --strict-mcp-config --disable-slash-commands --no-session-persistence --exclude-dynamic-system-prompt-sections --output-format json)
     if [ -n "$tools" ]; then
         claude_write_settings "$settings" "$output.tools"
